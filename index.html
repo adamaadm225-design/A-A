@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>نظام إدارة المناديب السحابي ☁️</title>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f7f6; margin: 0; padding: 20px; }
+        
+        /* شاشة قفل النظام */
+        #loginOverlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #2c3e50; display: flex; justify-content: center; align-items: center; z-index: 10000; }
+        .login-box { background: white; padding: 40px; border-radius: 12px; text-align: center; box-shadow: 0 10px 25px rgba(0,0,0,0.5); width: 350px; }
+        .login-box input { padding: 12px; width: 100%; margin: 15px 0; border: 1px solid #ddd; border-radius: 6px; text-align: center; font-size: 18px; box-sizing: border-box; }
+        
+        /* الحاوية الرئيسية */
+        .container { max-width: 1300px; margin: auto; background: white; padding: 25px; border-radius: 12px; box-shadow: 0 0 15px rgba(0,0,0,0.1); display: none; }
+        
+        h2, h3 { color: #2c3e50; border-bottom: 2px solid #3498db; padding-bottom: 10px; }
+        .tabs { display: flex; gap: 10px; margin-bottom: 20px; border-bottom: 2px solid #ddd; padding-bottom: 10px; }
+        .tab-btn { padding: 12px 25px; border: none; background: #e0e0e0; cursor: pointer; border-radius: 6px; font-weight: bold; transition: 0.3s; }
+        .tab-btn.active { background: #3498db; color: white; }
+        
+        .page { display: none; } 
+        .page.active { display: block; }
+        .stats-bar { display: flex; flex-wrap: wrap; gap: 15px; margin-bottom: 15px; }
+        .stat-item { flex: 1; min-width: 150px; background: #34495e; color: white; padding: 15px; border-radius: 8px; text-align: center; }
+        
+        .row { display: flex; flex-wrap: wrap; gap: 15px; margin-bottom: 15px; }
+        .col { flex: 1; min-width: 200px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; color: #34495e; }
+        input, select { width: 100%; padding: 12px; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; font-size: 14px; }
+        
+        button { padding: 12px 20px; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; color: white; transition: 0.2s; }
+        .btn-add { background-color: #27ae60; width: 100%; font-size: 16px; }
+        .btn-discount { background-color: #c0392b; width: 100%; }
+        .btn-power { background-color: #e67e22; }
+        .btn-delete { background-color: #c0392b; }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 0.9em; }
+        th { background: #34495e; color: white; padding: 12px; border: 1px solid #2c3e50; }
+        td { border: 1px solid #ddd; padding: 10px; text-align: center; }
+        tr:nth-child(even) { background-color: #f8f9fa; }
+        
+        .search-bar { width: 100%; padding: 15px; margin-bottom: 20px; border: 2px solid #3498db; border-radius: 8px; font-size: 16px; }
+        .whatsapp-btn { background-color: #25D366; color: white; text-decoration: none; padding: 6px 10px; border-radius: 4px; font-size: 12px; }
+
+        @media print {
+            .no-print, .tabs, .search-bar, button, #loginOverlay { display: none !important; }
+            .container { display: block !important; box-shadow: none; width: 100%; padding: 0; }
+            .page { display: block !important; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="loginOverlay">
+    <div class="login-box">
+        <h3>🔐 دخول النظام السحابي</h3>
+        <p>يرجى إدخال كلمة المرور للمتابعة</p>
+        <input type="password" id="passInput" placeholder="كلمة المرور">
+        <button style="background: #3498db; width: 100%;" onclick="checkLogin()">دخول</button>
+    </div>
+</div>
+
+<div class="container" id="mainContainer">
+    <div class="no-print">
+        <h2 style="text-align: center;">☁️ نظام إدارة المناديب السحابي (Shared Database)</h2>
+        <div class="tabs">
+            <button class="tab-btn active" onclick="showPage('entryPage', this)">➕ تسجيل المندوب</button>
+            <button class="tab-btn" onclick="showPage('tablePage', this)">📋 عرض السجل والعمليات</button>
+        </div>
+    </div>
+
+    <div id="entryPage" class="page active">
+        <div style="background: #ebf5fb; padding: 25px; border-radius: 10px; border: 1px solid #aed6f1;">
+            <h3>1. تسجيل بيانات المندوب</h3>
+            <div class="row">
+                <div class="col"><label>الاسم الكامل</label><input type="text" id="name"></div>
+                <div class="col"><label>رقم الجوال</label><input type="number" id="phone" placeholder="9665xxxxxxxx"></div>
+                <div class="col"><label>رقم الإقامة</label><input type="number" id="iqama"></div>
+            </div>
+            <div class="row">
+                <div class="col"><label>المنطقة</label><input type="text" id="region"></div>
+                <div class="col"><label>الوردية</label>
+                    <select id="shift"><option value="صباحي">☀️ صباحي</option><option value="مسائي">🌙 مسائي</option></select>
+                </div>
+                <div class="col"><label>وقت الفتح</label><input type="time" id="openTime"></div>
+                <div class="col"><label>وقت الإغلاق</label><input type="time" id="closeTime"></div>
+            </div>
+            <div class="row">
+                <div class="col"><label>نوع المندوب</label><select id="type"><option>بونص</option><option>فري لانسر</option></select></div>
+                <div class="col"><label>عهدة الشنطة</label><select id="bag"><option>مستلم ش</option><option>غير مستلم ش</option><option>تالف</option></select></div>
+                <div class="col"><label>عهدة التيشيرت</label><select id="shirt"><option>مستلم ت</option><option>غير مستلم ت</option><option>تالف</option></select></div>
+                <div class="col"><label>التاريخ</label><input type="date" id="date"></div>
+            </div>
+            <button class="btn-add" onclick="pushToFirebase()">حفظ المندوب في السحابة ✅</button>
+        </div>
+
+        <div style="background: #fdf2f2; padding: 25px; border-radius: 10px; margin-top: 30px; border: 1px solid #f5b7b1;">
+            <h3>2. قسم الخصومات والإشعارات</h3>
+            <div class="row">
+                <div class="col"><label>اسم المندوب</label><input type="text" id="discName"></div>
+                <div class="col"><label>رقم الجوال</label><input type="number" id="discPhone"></div>
+                <div class="col"><label>السبب</label><input type="text" id="discReason"></div>
+                <div class="col"><label>المبلغ (ريال)</label><input type="number" id="discAmount"></div>
+            </div>
+            <button class="btn-discount" onclick="pushDiscount()">تأكيد الخصم وإرسال تنبيه 💸</button>
+        </div>
+    </div>
+
+    <div id="tablePage" class="page">
+        <div class="stats-bar no-print">
+            <div class="stat-item">📦 مناديب: <span id="statTotal">0</span></div>
+            <div class="stat-item" style="background:#c0392b">💸 خصومات: <span id="statDisc">0</span></div>
+            <div class="stat-item" style="background:#27ae60">☀️ صباحي: <span id="statAM">0</span></div>
+            <div class="stat-item" style="background:#2980b9">🌙 مسائي: <span id="statPM">0</span></div>
+        </div>
+
+        <input type="text" class="search-bar no-print" placeholder="🔍 بحث سريع عن اسم، منطقة، أو رقم إقامة..." onkeyup="filterTable()">
+
+        <div class="no-print" style="margin-bottom: 20px;">
+            <button class="btn-power" onclick="sendPowerMessage()">🚀 استنفار للمحددين</button>
+            <button class="btn-delete" onclick="deleteSelected()">🗑️ حذف المحدد</button>
+            <button style="background:#34495e" onclick="window.print()">🖨️ طباعة السجل</button>
+        </div>
+
+        <h3>سجل البيانات الموحد</h3>
+        <table id="mainTable">
+            <thead>
+                <tr>
+                    <th class="no-print"><input type="checkbox" onclick="toggleAll(this)"></th>
+                    <th>التاريخ</th><th>الاسم</th><th>الجوال</th><th>الإقامة</th><th>المنطقة</th><th>الوردية</th><th>الدوام</th><th>العهدة</th><th class="no-print">إجراء</th>
+                </tr>
+            </thead>
+            <tbody id="dataBody"></tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    // --- 1. إعدادات السحابة (Firebase) ---
+    // تنبيه: ضع هنا بيانات Firebase الخاصة بك لتعمل السحابة
+    const firebaseConfig = {
+        apiKey: "AIzaSyD-YOUR_KEY",
+        authDomain: "YOUR_PROJECT.firebaseapp.com",
+        databaseURL: "https://YOUR_PROJECT-default-rtdb.firebaseio.com",
+        projectId: "YOUR_PROJECT",
+        storageBucket: "YOUR_PROJECT.appspot.com",
+        messagingSenderId: "ID",
+        appId: "APP_ID"
+    };
+
+    // تهيئة Firebase
+    if (!firebase.apps.length) { firebase.initializeApp(firebaseConfig); }
+    const db = firebase.database();
+
+    // --- 2. نظام تسجيل الدخول ---
+    const SECRET_KEY = "Aa258039";
+
+    function checkLogin() {
+        const pass = document.getElementById('passInput').value;
+        if (pass === SECRET_KEY) {
+            document.getElementById('loginOverlay').style.display = 'none';
+            document.getElementById('mainContainer').style.display = 'block';
+            syncData(); // البدء بمزامنة البيانات
+        } else {
+            alert("❌ كلمة المرور غير صحيحة!");
+        }
+    }
+
+    // --- 3. وظائف النظام ---
+    document.getElementById('date').valueAsDate = new Date();
+
+    function showPage(id, btn) {
+        document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+        btn.classList.add('active');
+    }
+
+    // حفظ مندوب في Firebase
+    function pushToFirebase() {
+        const entry = {
+            date: document.getElementById('date').value,
+            name: document.getElementById('name').value,
+            phone: document.getElementById('phone').value,
+            iqama: document.getElementById('iqama').value || "-",
+            region: document.getElementById('region').value,
+            shift: document.getElementById('shift').value,
+            open: document.getElementById('openTime').value,
+            close: document.getElementById('closeTime').value,
+            bag: document.getElementById('bag').value,
+            shirt: document.getElementById('shirt').value,
+            timestamp: Date.now()
+        };
+
+        if(!entry.name || !entry.phone) return alert("الاسم والجوال مطلوبان!");
+        
+        db.ref('drivers').push(entry);
+        alert("تم الإرسال للسحابة بنجاح!");
+        document.querySelectorAll('#entryPage input:not([type="date"])').forEach(i => i.value = "");
+    }
+
+    // حفظ خصم في Firebase
+    function pushDiscount() {
+        const disc = {
+            name: document.getElementById('discName').value,
+            phone: document.getElementById('discPhone').value,
+            reason: document.getElementById('discReason').value,
+            amount: document.getElementById('discAmount').value,
+            timestamp: Date.now()
+        };
+        if(!disc.name || !disc.amount) return alert("أكمل بيانات الخصم!");
+        
+        db.ref('discounts').push(disc);
+        window.open(`https://wa.me/${disc.phone}?text=${encodeURIComponent('⚠️ تم تسجيل خصم: ' + disc.amount + ' ريال بسبب: ' + disc.reason)}`, '_blank');
+        alert("تم تسجيل الخصم سحابياً!");
+    }
+
+    // مزامنة البيانات لحظياً من السحابة
+    function syncData() {
+        // تحديث جدول المناديب
+        db.ref('drivers').on('value', snapshot => {
+            const dataBody = document.getElementById('dataBody');
+            dataBody.innerHTML = "";
+            let am = 0, pm = 0, count = 0;
+            
+            snapshot.forEach(child => {
+                const val = child.val();
+                count++;
+                if(val.shift === "صباحي") am++; else pm++;
+                
+                dataBody.innerHTML += `
+                    <tr>
+                        <td class="no-print"><input type="checkbox" class="row-check" data-id="${child.key}" data-phone="${val.phone}"></td>
+                        <td>${val.date}</td>
+                        <td><b>${val.name}</b></td>
+                        <td>${val.phone}</td>
+                        <td>${val.iqama}</td>
+                        <td>${val.region}</td>
+                        <td>${val.shift}</td>
+                        <td>${val.open} - ${val.close}</td>
+                        <td>${val.bag}/${val.shirt}</td>
+                        <td class="no-print">
+                            <button onclick="deleteSingle('${child.key}')" style="background:red; padding:4px 8px;">حذف</button>
+                        </td>
+                    </tr>`;
+            });
+            document.getElementById('statTotal').innerText = count;
+            document.getElementById('statAM').innerText = am;
+            document.getElementById('statPM').innerText = pm;
+        });
+
+        // تحديث إجمالي الخصومات
+        db.ref('discounts').on('value', snapshot => {
+            let totalDisc = 0;
+            snapshot.forEach(child => totalDisc += Number(child.val().amount));
+            document.getElementById('statDisc').innerText = totalDisc;
+        });
+    }
+
+    function deleteSingle(id) {
+        if(confirm("حذف هذا السجل نهائياً من السحابة؟")) db.ref('drivers').child(id).remove();
+    }
+
+    function deleteSelected() {
+        const selected = document.querySelectorAll('.row-check:checked');
+        if(selected.length === 0) return alert("حدد مناديب أولاً");
+        if(confirm("حذف المحددين؟")) {
+            selected.forEach(cb => db.ref('drivers').child(cb.getAttribute('data-id')).remove());
+        }
+    }
+
+    function sendPowerMessage() {
+        const selected = document.querySelectorAll('.row-check:checked');
+        if(selected.length === 0) return alert("حدد مناديب للاستنفار");
+        selected.forEach(cb => {
+            const phone = cb.getAttribute('data-phone');
+            window.open(`https://wa.me/${phone}?text=${encodeURIComponent('⚠️ استنفار عاجل! الميدان يغلي بالطلبات الآن، افتح التطبيق فوراً وأثبت وجودك!')}`, '_blank');
+        });
+    }
+
+    function filterTable() {
+        const val = document.querySelector('.search-bar').value.toLowerCase();
+        const rows = document.querySelectorAll('#mainTable tbody tr');
+        rows.forEach(r => r.style.display = r.innerText.toLowerCase().includes(val) ? "" : "none");
+    }
+
+    function toggleAll(master) {
+        document.querySelectorAll('.row-check').forEach(c => c.checked = master.checked);
+    }
+</script>
+</body>
+</html>
